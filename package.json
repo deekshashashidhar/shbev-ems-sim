@@ -3,6 +3,9 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "engines": {
+    "node": ">=20.19"
+  },
   "description": "Research simulation of the solar–hydrogen–battery hybrid EV energy management system described in Sharma et al. (2026), doi:10.5281/zenodo.21597354",
   "scripts": {
     "dev": "vite",
@@ -12,6 +15,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "data:build": "node scripts/build-datasets.mjs",
+    "data:offline": "node scripts/build-offline-data.mjs",
     "data:reference-sql": "node scripts/build-reference-sql.mjs",
     "research:artifacts": "node scripts/research-artifacts.mjs"
   },

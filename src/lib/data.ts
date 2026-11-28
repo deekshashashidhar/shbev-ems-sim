@@ -1,6 +1,7 @@
 import bundled from '../data/driveCycles.json';
 import type { DriveCycle, ScheduledTrip, WeatherWindow } from '../model/types';
 import { supabase } from './supabase';
+import { offlineCount, offlineDatasets, offlineRows, offlineSchedule, offlineWeather, offlineWeatherMonthly } from './offline';
 
 export interface DatasetMeta {
   id: string;
@@ -38,13 +39,29 @@ function need() {
   return supabase;
 }
 
+/** Drive-cycle dataset metadata from the bundled, checksummed copy (offline mode). */
+const BUNDLED_CYCLE_META: DatasetMeta[] = BUNDLED.map((c) => ({
+  id: c.key, kind: 'drive_cycle', name: c.name, description: c.description, provenance: 'reference_standard',
+  publisher: c.publisher, source_url: c.url, license: c.license, retrieved_on: c.retrievedOn, source_sha256: c.sha256,
+  spatial_coverage: 'Regulatory test cycle (not location-specific)', temporal_coverage: `${c.speedKmh.length - 1} s`,
+  time_resolution: `${c.sampleIntervalS} s`, units: { speed_kmh: 'km/h', t_s: 's' },
+  preprocessing: 'Bundled copy built by scripts/build-datasets.mjs from data/raw (SHA-256 verified).',
+  metadata: { bundled: true },
+}));
+
 export async function fetchDatasets(): Promise<DatasetMeta[]> {
+  if (!supabase) return [...BUNDLED_CYCLE_META, ...(await offlineDatasets())];
   const { data, error } = await need().from('datasets').select('*').order('kind').order('id');
   if (error) throw new Error(`Could not load datasets: ${error.message}`);
   return data as DatasetMeta[];
 }
 
 export async function fetchDatasetCounts(): Promise<Record<string, number>> {
+  if (!supabase) {
+    const out: Record<string, number> = {};
+    for (const d of await fetchDatasets()) out[d.id] = (await offlineCount(d)) ?? BUNDLED.find((c) => c.key === d.id)?.speedKmh.length ?? 0;
+    return out;
+  }
   const db = need();
   const table = { drive_cycle: 'drive_cycle_points', weather: 'weather_observations', schedule: 'trip_schedule' } as const;
   const ds = await fetchDatasets();
@@ -92,6 +109,11 @@ const addDays = (iso: string, d: number) => new Date(Date.parse(`${iso}T00:00:00
 
 /** Hourly weather window via a server-side filtered RPC (one round trip, parallel arrays). */
 export async function fetchWeather(datasetId: string, startDate: string, days: number): Promise<WeatherWindow & { windMs: (number | null)[] }> {
+  if (!supabase) {
+    const w = await offlineWeather(datasetId, `${startDate}T00:00:00`, `${addDays(startDate, days)}T00:00:00`);
+    if (!w.tsLocal.length) throw new Error(`No weather rows for ${datasetId} from ${startDate}`);
+    return w;
+  }
   const { data, error } = await need().rpc('weather_window', {
     p_dataset: datasetId, p_from: `${startDate}T00:00:00`, p_to: `${addDays(startDate, days)}T00:00:00`,
   });
@@ -103,6 +125,7 @@ export async function fetchWeather(datasetId: string, startDate: string, days: n
 
 /** All scheduled trips in the window. Paged: PostgREST returns at most 1000 rows per request. */
 export async function fetchSchedule(datasetId: string, startDate: string, days: number): Promise<ScheduledTrip[]> {
+  if (!supabase) return offlineSchedule(datasetId, startDate, addDays(startDate, days));
   const out: ScheduledTrip[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await need().from('trip_schedule').select('trip_date,start_local,cycle_id')
@@ -117,7 +140,10 @@ export async function fetchSchedule(datasetId: string, startDate: string, days: 
 
 export function weatherChecksum(meta: DatasetMeta | undefined): string | null {
   const v = meta?.metadata?.['response_sha256'];
-  return typeof v === 'string' ? v : null;
+  if (typeof v === 'string') return v;
+  // Offline copy: tagged so a run on bundled data never claims the database's response checksum.
+  const b = meta?.metadata?.['bundled_sha256'];
+  return typeof b === 'string' ? `bundled:${b}` : null;
 }
 
 // ---------------------------------------------------------------- dataset explorer (server-side filtered, paginated)
@@ -160,7 +186,14 @@ function baseQuery(q: Omit<PageQuery, 'page' | 'pageSize'>, count: boolean) {
   return x.order('trip_date', { ascending: !q.descending }).order('trip_seq', { ascending: !q.descending });
 }
 
+const offlineQuery = (q: Omit<PageQuery, 'page' | 'pageSize'>) =>
+  offlineRows(q, q.kind === 'drive_cycle' ? BUNDLED.find((c) => c.key === q.datasetId)?.speedKmh : undefined);
+
 export async function queryPage(q: PageQuery): Promise<PageResult> {
+  if (!supabase) {
+    const all = await offlineQuery(q);
+    return { rows: all.slice(q.page * q.pageSize, (q.page + 1) * q.pageSize), count: all.length };
+  }
   const start = q.page * q.pageSize;
   const { data, error, count } = await baseQuery(q, true).range(start, start + q.pageSize - 1);
   if (error) throw new Error(`Query failed: ${error.message}`);
@@ -169,6 +202,10 @@ export async function queryPage(q: PageQuery): Promise<PageResult> {
 
 /** Fetches all rows matching the filter, in 1000-row pages, up to `cap`. */
 export async function queryAll(q: Omit<PageQuery, 'page' | 'pageSize'>, cap = 20000): Promise<{ rows: Record<string, unknown>[]; truncated: boolean }> {
+  if (!supabase) {
+    const all = await offlineQuery(q);
+    return { rows: all.slice(0, cap), truncated: all.length > cap };
+  }
   const rows: Record<string, unknown>[] = [];
   for (let from = 0; from < cap; from += 1000) {
     const { data, error } = await baseQuery(q, false).range(from, Math.min(cap, from + 1000) - 1);
@@ -180,6 +217,7 @@ export async function queryAll(q: Omit<PageQuery, 'page' | 'pageSize'>, cap = 20
 }
 
 export async function fetchWeatherMonthly(datasetId: string) {
+  if (!supabase) return offlineWeatherMonthly(datasetId);
   const { data, error } = await need().rpc('weather_monthly', { p_dataset: datasetId });
   if (error) throw new Error(`Could not load monthly summary: ${error.message}`);
   return data as { month: number; days: number; mean_daily_kwh_m2: number; mean_temp_c: number; max_ghi_wm2: number; max_temp_c: number; missing_hours: number }[];

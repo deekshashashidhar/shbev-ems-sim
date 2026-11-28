@@ -21,7 +21,7 @@ const SECTIONS = [
   { key: 'system', title: 'System view', hint: 'Schematic replay', heading: 'System view', intro: 'The vehicle’s components and energy pathways, drawn from the computed state of the latest run.' },
   { key: 'analytics', title: 'Analytics', hint: 'Performance, balance, limits', heading: 'Performance analytics', intro: 'Generation and demand, hydrogen inventory, efficiencies, energy balance, operating limits and baseline comparison for the current run.' },
   { key: 'ai', title: 'AI and optimisation', hint: 'Strategies, sensitivity, forecasts', heading: 'AI, optimisation and sensitivity', intro: 'Strategy comparison against an optimal-dispatch benchmark, sensitivity and uncertainty analysis, and experimental solar forecasting.' },
-  { key: 'data', title: 'Datasets', hint: 'Explore and export', heading: 'Dataset explorer', intro: 'Every stored record with its units, timestamps, source, version and quality flags. Queries run in the database, one page at a time.' },
+  { key: 'data', title: 'Datasets', hint: 'Explore and export', heading: 'Dataset explorer', intro: 'Every stored record with its units, timestamps, source, version and quality flags. Queries run in the database (or on the bundled copy when offline), one page at a time.' },
   { key: 'experiments', title: 'Experiments', hint: 'History, reproduce, reports', heading: 'Experiments', intro: 'Every run with its configuration, data and model versions, validation result and assumptions. Reproduce, compare, export and report.' },
   { key: 'methods', title: 'Methods', hint: 'Equations, provenance', heading: 'Methods and provenance', intro: 'Where every number comes from: the paper, datasets, equations, parameter sources, metric definitions and limitations.' },
 ] as const;
@@ -72,8 +72,8 @@ export function App() {
         </div>
         <div className="rail-foot">
           <span className="status-line">
-            <i className={`dot ${!supabaseConfigured || datasetsError ? 'err' : datasets ? 'ok' : ''}`} />
-            {!supabaseConfigured ? 'Database not configured' : datasetsError ? 'Database unreachable' : datasets ? `Database: ${datasets.length} datasets` : 'Connecting…'}
+            <i className={`dot ${datasetsError ? 'err' : datasets ? 'ok' : ''}`} />
+            {!supabaseConfigured ? (datasetsError ? 'Offline data unavailable' : 'Offline: bundled data') : datasetsError ? 'Database unreachable' : datasets ? `Database: ${datasets.length} datasets` : 'Connecting…'}
           </span>
           <span className="status-line">
             <i className={`dot ${session?.status === 'signed_in' ? 'ok' : session ? 'warn' : ''}`} />

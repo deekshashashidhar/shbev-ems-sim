@@ -15,11 +15,22 @@ npm install
 npm run dev        # http://localhost:5173
 npm test           # 60 automated tests (incl. raw-data SHA-256 provenance)
 npm run data:build # rebuild src/data/driveCycles.json from data/raw
+npm run data:offline # rebuild src/data/offlineData.json (offline weather + schedules)
 npm run data:reference-sql -- 20261013163000   # regenerate the reference-data migration from src/model
 npm run build
 ```
 
 `.env.local` holds the public client configuration (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`); see `.env.example`. The service-role key is never used. To save runs and scenarios, enable **Authentication → Sign In / Providers → Allow anonymous sign-ins** on the Supabase project; without it, every simulation still runs but is not stored.
+
+Requires Node.js ≥ 20.19 (`.nvmrc` pins 22). CI (`.github/workflows/ci.yml`) runs the type check, tests and build on Linux and Windows, and fails if a generated data file is out of date.
+
+### Offline mode (no Supabase configured)
+
+Without `.env.local`, the app runs entirely on bundled data and the sidebar shows **Offline: bundled data**. `src/data/offlineData.json` is lazy-loaded only in this mode and is built by `scripts/build-offline-data.mjs`:
+- NASA POWER hourly 2024 (both sites) is taken verbatim from `research_artifacts/simulation_results/inputs_weather_hourly_2024.csv`.
+- The three synthetic schedules are regenerated with a port of the SQL md5 generator. The delivery schedule is checked row-for-row against the research export, and the total is 6,547 rows, as in the database.
+
+`tests/offline.test.ts` checks that research scenario S4 reproduces every stored metric from the bundled data. It also checks that the monthly solar summary matches the database's `weather_monthly` output. Runs on bundled data record the weather version as `bundled:<sha256>`, so they are never confused with database runs on reproduction.
 
 ## Layout
 

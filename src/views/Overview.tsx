@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { HBars, Legend, StackedBars, TimeChart } from '../components/charts';
 import { KeyFigures, Panel, ValidationBadge } from '../components/common';
 import { fetchWeatherMonthly } from '../lib/data';
+import { supabaseConfigured } from '../lib/supabase';
 import { fmt } from '../lib/format';
 import { runAndRecord, type DutyValue } from '../lib/runners';
 import type { SimulationInputs } from '../model/types';
@@ -36,13 +37,13 @@ function SolarResource() {
         </div>
         {annual != null && <span className="muted">Annual mean {fmt(annual, 2)} kWh/m²/day · peak hour {fmt(Math.max(...m!.map((x) => x.max_ghi_wm2)), 0)} W/m² · missing hours {m!.reduce((a, x) => a + x.missing_hours, 0)}</span>}
       </div>
-      {data.s === 'loading' && <p className="status-line"><span className="spinner" aria-hidden /> Aggregating 8,784 hourly records in the database…</p>}
+      {data.s === 'loading' && <p className="status-line"><span className="spinner" aria-hidden /> Aggregating 8,784 hourly records{supabaseConfigured ? ' in the database' : ''}…</p>}
       {data.s === 'error' && <div className="banner err">{data.msg}</div>}
       {m && (
         <>
           <StackedBars labels={m.map((x) => MONTHS[x.month - 1]!)} hover={hover} onHover={setHover} yLabel="kWh/m²/d" ariaLabel="Mean daily irradiation by month"
             positive={[{ key: 'h', label: 'Mean daily irradiation', color: 'var(--c-solar)', values: m.map((x) => x.mean_daily_kwh_m2), unit: 'kWh/m²/d', digits: 2 }]} height={170} tickEvery={1} />
-          <p className="note">Global horizontal irradiation, monthly mean of daily totals; mean air temperature ranges from {fmt(Math.min(...m.map((x) => x.mean_temp_c)), 1)} to {fmt(Math.max(...m.map((x) => x.mean_temp_c)), 1)} °C. Computed by the <code>weather_monthly</code> database function.</p>
+          <p className="note">Global horizontal irradiation, monthly mean of daily totals; mean air temperature ranges from {fmt(Math.min(...m.map((x) => x.mean_temp_c)), 1)} to {fmt(Math.max(...m.map((x) => x.mean_temp_c)), 1)} °C. {supabaseConfigured ? <>Computed by the <code>weather_monthly</code> database function.</> : <>Computed in the browser from the bundled copy (same definition as the <code>weather_monthly</code> database function).</>}</p>
         </>
       )}
     </Panel>
