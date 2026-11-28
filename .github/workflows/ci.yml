@@ -15,8 +15,8 @@ jobs:
         # raw drive-cycle checksums (see .gitattributes and tests/integrity.test.ts).
         os: [ubuntu-latest, windows-latest]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
           cache: npm
