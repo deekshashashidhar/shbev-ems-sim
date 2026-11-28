@@ -12,7 +12,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "data:build": "node scripts/build-datasets.mjs",
-    "data:seed-sql": "node scripts/build-seed-sql.mjs"
+    "data:reference-sql": "node scripts/build-reference-sql.mjs",
+    "research:artifacts": "node scripts/research-artifacts.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.117.3",

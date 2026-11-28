@@ -1,4 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import cycles from '../src/data/driveCycles.json';
 import { describe, expect, it } from 'vitest';
 import { MODEL_VERSION_ID } from '../src/model/constants';
 import { METRIC_DEFS } from '../src/model/metrics';
@@ -24,6 +26,16 @@ describe('engine ↔ database reference data', () => {
   it('presets are valid and the metric keys are unique', () => {
     for (const p of PRESETS) expect(validateInputs(p.inputs)).toEqual([]);
     expect(new Set(METRIC_DEFS.map((m) => m.key)).size).toBe(METRIC_DEFS.length);
+  });
+});
+
+describe('raw drive-cycle provenance', () => {
+  it('each raw file matches the SHA-256 recorded in driveCycles.json and the ingestion migration', () => {
+    for (const c of cycles as { key: string; rawFile: string; sha256: string }[]) {
+      const raw = readFileSync(new URL(`../${c.rawFile}`, import.meta.url));
+      expect(createHash('sha256').update(raw).digest('hex'), c.key).toBe(c.sha256);
+      expect(migrations, c.key).toContain(`'${c.sha256}'`);
+    }
   });
 });
 

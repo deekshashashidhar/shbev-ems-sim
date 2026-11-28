@@ -13,7 +13,9 @@ The paper describes a **vehicle**: rooftop PV (MPPT), a PEM fuel cell fed from c
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm test           # 41 automated tests
+npm test           # 60 automated tests (incl. raw-data SHA-256 provenance)
+npm run data:build # rebuild src/data/driveCycles.json from data/raw
+npm run data:reference-sql -- 20261013163000   # regenerate the reference-data migration from src/model
 npm run build
 ```
 
